@@ -214,6 +214,7 @@
 <div class="modal-bg" id="imgBg">
   <div class="modal" style="width:440px;max-height:92vh;overflow:auto;text-align:center">
     <div id="imgHint" style="font-family:var(--cute);font-size:17px;margin-bottom:12px;color:var(--sub)">이미지를 길게 눌러서 <b style="color:var(--pink-d)">“사진에 추가”</b>를 눌러 주세요</div>
+    <div id="imgNote" style="font-size:12px;color:var(--mute);margin:-4px 0 10px"></div>
     <img id="imgOut" alt="사례비 계산서" style="width:100%;border-radius:14px;border:2px solid var(--line)">
     <div class="btns"><button class="sub" id="imgClose">닫기</button></div>
   </div>
@@ -354,7 +355,8 @@ $("makeInvoice").onclick = () => {
     <div class="total">총 ${recs.length}일 · ${fmtDur(total)} 돌봄 → 합계 ${won(payOf(total))}</div>
     <div class="bar noprint" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button id="saveImg" style="flex:1">🖼 이미지로 저장</button><button class="sub" id="print">인쇄 / PDF</button></div>`;
   $("print").onclick = () => window.print();
-  $("saveImg").onclick = () => saveInvoiceImage(recs, y, m, total);
+  $("saveImg").onclick = saveInvoiceImage;
+  prepInvoiceImage(recs, y, m, total);
   loadFonts();
   $("invoice").style.display = "block";
   $("invoice").scrollIntoView({ behavior: "smooth" });
@@ -461,19 +463,37 @@ function drawInvoice(recs, y, m, total) {
   ctx.fillStyle = "#f472a3"; ctx.font = `42px ${F_CUTE}`; ctx.fillText(`합계 ${won(payOf(total))}`, W / 2, yy + 82);
   return c;
 }
-async function saveInvoiceImage(recs, y, m, total) {
-  await loadFonts();
-  const canvas = drawInvoice(recs, y, m, total);
-  const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
-  if (!blob) return alert("이미지를 만들지 못했어요.");
-  const name = `요엘_사례비계산서_${y}-${String(m).padStart(2, "0")}.png`;
-  const r = await saveFile(blob, name, "image/png");
-  if (r === "failed") {                       // 공유가 안 되면 이미지를 띄워서 길게 눌러 저장
-    $("imgOut").src = canvas.toDataURL("image/png");
-    $("imgBg").classList.add("show");
-  }
+// 아이폰은 "버튼을 누른 즉시" 공유 창을 열어야 해서, 이미지를 미리 만들어 둔다.
+let imgReady = null, imgPromise = null;
+function prepInvoiceImage(recs, y, m, total) {
+  if (imgReady) { URL.revokeObjectURL(imgReady.url); imgReady = null; }
+  imgPromise = (async () => {
+    await loadFonts();
+    const canvas = drawInvoice(recs, y, m, total);
+    const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+    if (!blob) throw new Error("이미지 생성 실패");
+    const name = `요엘_사례비계산서_${y}-${String(m).padStart(2, "0")}.png`;
+    imgReady = { blob, name, file: new File([blob], name, { type: "image/png" }), url: URL.createObjectURL(blob) };
+    return imgReady;
+  })();
+  imgPromise.catch(() => {});
 }
-$("imgClose").onclick = () => $("imgBg").classList.remove("show");
+function showImage(note) {
+  $("imgOut").src = imgReady.url;
+  $("imgNote").textContent = note || "";
+  $("imgBg").classList.add("show");
+}
+async function saveInvoiceImage() {
+  try { if (!imgReady) await imgPromise; }
+  catch (err) { return alert("이미지를 만들지 못했어요.\n(" + (err && err.message || err) + ")"); }
+  if (!isTouch) return download(imgReady.blob, imgReady.name);
+  let note = "";
+  if (navigator.share) {
+    try { await navigator.share({ files: [imgReady.file] }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; note = `(공유 창을 열지 못했어요: ${e && e.name})`; }
+  } else note = "(이 브라우저는 공유 기능이 없어요)";
+  showImage(note);
+}$("imgClose").onclick = () => $("imgBg").classList.remove("show");
 $("imgBg").onclick = e => { if (e.target.id == "imgBg") $("imgBg").classList.remove("show"); };
 render();
 </script>
