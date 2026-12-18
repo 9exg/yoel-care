@@ -2,7 +2,13 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="요엘 돌봄">
+<meta name="theme-color" content="#fff6f9">
+<meta name="format-detection" content="telephone=no">
 <title>요엘 돌봄 기록</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
@@ -14,10 +20,13 @@
     --r-lg:28px; --r-md:22px; --r-sm:16px;
     --cute: "Jua", "Pretendard", sans-serif;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html, body { overflow-x: hidden; }
+  button, select, input { -webkit-appearance: none; appearance: none; }
   body { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; margin: 0; color: var(--ink); -webkit-font-smoothing: antialiased;
     background: var(--bg) radial-gradient(#ffd9e6 1.2px, transparent 1.2px) 0 0 / 22px 22px; }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: calc(32px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); }
 
   header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
   .eyebrow { font-family: var(--cute); font-size: 17px; color: var(--pink-d); margin-bottom: 4px; }
@@ -25,15 +34,15 @@
   .nav { display: flex; gap: 8px; }
 
   button { font-family: var(--cute); border: 0; cursor: pointer; font-size: 16px; border-radius: 999px; padding: 12px 20px; background: var(--pink); color: #fff; box-shadow: 0 4px 0 var(--pink-d); transition: transform .08s, box-shadow .08s, background .15s; }
-  button:hover { background: var(--pink-d); }
+  @media (hover: hover) { button:hover { background: var(--pink-d); } button.sub:hover { background: #fff0f5; } }
   button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--pink-d); }
   button.sub { background: var(--card); color: var(--sub); box-shadow: 0 4px 0 var(--line); }
-  button.sub:hover { background: #fff0f5; }
+
   button.sub:active { box-shadow: 0 1px 0 var(--line); }
   button.del { background: #fff0f3; color: var(--red); box-shadow: 0 4px 0 #ffd3dd; }
   button.icon { width: 46px; height: 46px; padding: 0; font-size: 22px; }
 
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--card); border: 2px solid var(--line); border-radius: var(--r-lg); margin-bottom: 18px; overflow: hidden; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--card); border: 2px solid var(--line); border-radius: var(--r-lg); margin-bottom: 18px; overflow: hidden; }
   .stat { padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; border-left: 2px dashed var(--line); }
   .stat:first-child { border-left: 0; }
   .stat .emo { display: none; }
@@ -52,11 +61,12 @@
   .stat .v small:last-child { margin-right: 0; }
 
   .panel { background: var(--card); border-radius: var(--r-lg); padding: 20px; box-shadow: 0 8px 0 #ffe1eb; border: 2px solid var(--line); }
-  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
   .dow { font-family: var(--cute); text-align: center; padding: 4px 0 10px; font-size: 16px; color: var(--mute); }
   .dow.sun { color: var(--red); } .dow.sat { color: var(--sat); }
   .day { border-radius: var(--r-sm); min-height: 98px; padding: 10px 10px 10px 14px; cursor: pointer; font-size: 12px; background: #fffafc; border: 2px solid transparent; transition: background .15s, border-color .15s, transform .1s; display: flex; flex-direction: column; }
-  .day:hover { border-color: var(--pink); transform: translateY(-2px); }
+  @media (hover: hover) { .day:hover { border-color: var(--pink); transform: translateY(-2px); } }
+  .day:active { border-color: var(--pink); }
   .day.empty { cursor: default; background: none; } .day.empty:hover { border-color: transparent; transform: none; }
   .day .n { font-family: var(--cute); font-size: 17px; width: 30px; height: 30px; line-height: 31px; text-align: center; border-radius: 50%; margin-left: -4px; }
   .day.sun .n { color: var(--red); } .day.sat .n { color: var(--sat); }
@@ -64,7 +74,8 @@
   .day.work { background: var(--pink-soft); }
   .day .top { display: flex; align-items: center; gap: 2px; }
   .day .fl { font-size: 13px; }
-  .day .t { margin-top: auto; color: var(--sub); font-weight: 600; font-size: 12px; }
+  .day .t { margin-top: auto; color: var(--sub); font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .day .h .short { display: none; }
   .day .h { font-family: var(--cute); display: inline-block; margin-top: 4px; background: var(--pink); color: #fff; font-size: 12px; padding: 3px 9px; border-radius: 999px; align-self: flex-start; }
 
   .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
@@ -76,7 +87,7 @@
   .modal h3 { font-family: var(--cute); margin: 0 0 16px; font-size: 24px; font-weight: normal; }
   .modal label { font-family: var(--cute); display: block; margin: 14px 0 8px; font-size: 16px; color: var(--sub); }
   .tsel { display: flex; gap: 8px; }
-  .tsel select { flex: 1; font-family: var(--cute); font-size: 19px; padding: 12px 14px; border: 2px solid transparent; border-radius: var(--r-sm); background: var(--pink-soft); color: var(--ink); outline: none; cursor: pointer; appearance: none; text-align: center; }
+  .tsel select { flex: 1; min-width: 0; text-align-last: center; font-family: var(--cute); font-size: 19px; padding: 12px 14px; border: 2px solid transparent; border-radius: var(--r-sm); background: var(--pink-soft); color: var(--ink); outline: none; cursor: pointer; appearance: none; text-align: center; }
   .tsel select:focus { border-color: var(--pink); background: #fff; }
   .modal .btns { display: flex; gap: 8px; margin-top: 28px; }
   .modal .btns button { flex: 1; }
@@ -95,18 +106,68 @@
   .names input { font-family: inherit; font-size: 15px; padding: 10px 14px; border: 0; border-radius: var(--r-sm); background: var(--pink-soft); outline: none; }
 
   @media (max-width: 720px) {
-    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .stat:nth-child(3) { border-left: 0; border-top: 2px dashed var(--line); }
     .stat:nth-child(4) { border-top: 2px dashed var(--line); }
     .title { font-size: 30px; }
-    .panel { padding: 12px; }
-    .cal { gap: 3px; }
-    .day { min-height: 78px; padding: 6px 4px 6px 8px; }
-    .day .t { font-size: 10px; }
-    .day .h { font-size: 10px; padding: 2px 6px; }
-    .stat .emo { font-size: 24px; }
+    .day .t span { display: block; }
+    .day { padding: 8px 6px 8px 10px; }
+    .day .h { white-space: nowrap; font-size: 11px; padding: 2px 7px; max-width: 100%; }
+    .day .h .long { display: none; }
+    .day .h .short { display: inline; }
   }
-  @media print {
+  @media (max-width: 480px) {
+    .wrap { padding: calc(18px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+
+    header { flex-wrap: nowrap; align-items: center; margin-bottom: 14px; }
+    .eyebrow { font-size: 14px; margin-bottom: 0; }
+    .title { font-size: 26px; white-space: nowrap; }
+    .nav { gap: 6px; flex-shrink: 0; }
+    button { font-size: 15px; padding: 10px 16px; }
+    button.icon { width: 40px; height: 40px; font-size: 20px; }
+    #today { padding: 10px 12px; }
+
+    .stats { border-radius: 22px; margin-bottom: 12px; }
+    .stat { padding: 14px 16px; gap: 4px; }
+    .stat .k { font-size: 13px; }
+    .stat .v, .rate-in input { font-size: 24px; }
+    .stat .v small, .rate-in span { font-size: 14px; }
+    .stat.pay button { font-size: 13px; padding: 6px 12px; }
+
+    .panel { padding: 10px 6px; border-radius: 22px; box-shadow: 0 6px 0 #ffe1eb; }
+    .cal { gap: 3px; }
+    .dow { font-size: 13px; padding: 2px 0 6px; }
+    .day { min-height: 72px; padding: 5px 2px; border-radius: 12px; align-items: center; text-align: center; border-width: 1.5px; }
+    .day .top { justify-content: center; gap: 0; }
+    .day .n { font-size: 14px; width: 24px; height: 24px; line-height: 25px; margin-left: 0; }
+    .day .fl { font-size: 9px; margin-left: -1px; }
+    .day .t { margin-top: 3px; font-size: 9.5px; line-height: 1.25; letter-spacing: -0.4px; }
+    .day .t span { display: block; }
+    .day .h { align-self: center; margin-top: 3px; font-size: 9.5px; padding: 2px 5px; letter-spacing: -0.3px; white-space: nowrap; }
+    .day .h .long { display: none; }
+    .day .h .short { display: inline; }
+
+    .actions { margin-top: 18px; gap: 8px; }
+    .actions .spacer { display: none; }
+    #makeInvoice { width: 100%; padding: 14px; font-size: 17px; }
+    #export, #import { flex: 1; }
+
+    .modal { padding: 22px 18px; }
+    .modal h3 { font-size: 21px; }
+    .tsel select { font-size: 18px; padding: 12px 8px; }
+
+    #invoice { padding: 20px 12px; border-radius: 22px; }
+    #invoice h2 { font-size: 22px; }
+    #invoice table { font-size: 12.5px; margin-top: 10px; }
+    #invoice th { font-size: 12.5px; }
+    #invoice th, #invoice td { padding: 9px 3px; word-break: keep-all; }
+    #invoice .total { font-size: 17px; text-align: center; word-break: keep-all; }
+    #invoice .bar button { width: 100%; }
+  }
+  @media (max-width: 360px) {
+    .title { font-size: 22px; }
+    .day .t { font-size: 8.5px; }
+  }  @media print {
     body { background: #fff; }
     .wrap > *:not(#invoice) { display: none !important; }
     #invoice { display: block !important; margin: 0; padding: 0; border: 0; }
@@ -131,7 +192,7 @@
   <section class="stats">
     <div class="stat"><span class="emo">📅</span><div class="k">근무일수</div><div class="v"><span id="sDays">0</span><small>일</small></div></div>
     <div class="stat"><span class="emo">⏰</span><div class="k">총 근무시간</div><div class="v" id="sHours">0시간</div></div>
-    <div class="stat"><span class="emo">🪙</span><div class="k">시급</div><div class="rate-in"><input id="rate" type="number" min="0" step="10"><span>원</span></div></div>
+    <div class="stat"><span class="emo">🪙</span><div class="k">시급</div><div class="rate-in"><input id="rate" type="number" inputmode="numeric" min="0" step="10"><span>원</span></div></div>
     <div class="stat pay"><span class="emo">💝</span><div class="k">이번 달 사례비</div><div class="v" id="sPay" style="display:none"></div><button id="calcPay">사례비 계산하기</button></div>
   </section>
 
@@ -178,6 +239,7 @@ const dur = r => toMin(r.end) - toMin(r.start);
 const fmtDur = m => { const h = Math.floor(m / 60), mm = m % 60; return (h ? h + "시간" : "") + (mm ? (h ? " " : "") + mm + "분" : "") || "0시간"; };
 const bigDur = m => { const h = Math.floor(m / 60), mm = m % 60; return (h || !mm ? `${h}<small>시간</small>` : "") + (mm ? `${mm}<small>분</small>` : ""); };
 const fitRate = () => { $("rate").style.width = Math.max(String($("rate").value).length, 1) + "ch"; };
+const shortDur = m => { const h = Math.floor(m / 60), mm = m % 60; return (h ? h + "h" : "") + (mm ? (h ? " " : "") + mm + "m" : "") || "0h"; };
 const won = n => n.toLocaleString("ko-KR") + "원";
 
 // 시간 선택: 시(오전/오후 표시) + 분(10분 단위)
@@ -214,7 +276,7 @@ function render() {
     const key = ymd(y, m, d), r = db.records[key], w = (first + d - 1) % 7;
     const el = document.createElement("div");
     el.className = `day ${w == 0 ? "sun" : w == 6 ? "sat" : ""} ${r ? "work" : ""} ${key == todayStr ? "today" : ""}`;
-    el.innerHTML = `<div class="top"><div class="n">${d}</div>${r ? `<span class="fl">🌷</span>` : ""}</div>` + (r ? `<div class="t">${r.start}~${r.end}</div><div class="h">${fmtDur(dur(r))}</div>` : "");
+    el.innerHTML = `<div class="top"><div class="n">${d}</div>${r ? `<span class="fl">🌷</span>` : ""}</div>` + (r ? `<div class="t"><span>${r.start}</span><span>~${r.end}</span></div><div class="h"><span class="long">${fmtDur(dur(r))}</span><span class="short">${shortDur(dur(r))}</span></div>` : "");
     el.onclick = () => openModal(key);
     cal.appendChild(el);
   }
