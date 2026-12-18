@@ -205,10 +205,18 @@
     <div class="spacer"></div>
     <button class="sub" id="export">백업 저장</button>
     <button class="sub" id="import">백업 불러오기</button>
-    <input type="file" id="file" accept=".json" style="display:none">
+    <input type="file" id="file" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1">
   </div>
 
   <div id="invoice"></div>
+</div>
+
+<div class="modal-bg" id="imgBg">
+  <div class="modal" style="width:440px;max-height:92vh;overflow:auto;text-align:center">
+    <div id="imgHint" style="font-family:var(--cute);font-size:17px;margin-bottom:12px;color:var(--sub)">이미지를 길게 눌러서 <b style="color:var(--pink-d)">“사진에 추가”</b>를 눌러 주세요</div>
+    <img id="imgOut" alt="사례비 계산서" style="width:100%;border-radius:14px;border:2px solid var(--line)">
+    <div class="btns"><button class="sub" id="imgClose">닫기</button></div>
+  </div>
 </div>
 
 <div class="modal-bg" id="modalBg">
@@ -344,33 +352,129 @@ $("makeInvoice").onclick = () => {
       ${rows}
     </table>
     <div class="total">총 ${recs.length}일 · ${fmtDur(total)} 돌봄 → 합계 ${won(payOf(total))}</div>
-    <div class="bar noprint" style="margin-top:16px"><button id="print">인쇄 / PDF 저장</button></div>`;
+    <div class="bar noprint" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button id="saveImg" style="flex:1">🖼 이미지로 저장</button><button class="sub" id="print">인쇄 / PDF</button></div>`;
   $("print").onclick = () => window.print();
+  $("saveImg").onclick = () => saveInvoiceImage(recs, y, m, total);
+  loadFonts();
   $("invoice").style.display = "block";
   $("invoice").scrollIntoView({ behavior: "smooth" });
 };
 
-$("export").onclick = () => {
+// ---------- 파일 저장 공통 (아이폰: 공유 시트 / PC: 다운로드) ----------
+const isTouch = matchMedia("(pointer: coarse)").matches;
+function download(blob, name) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: "application/json" }));
-  a.download = `근무기록_백업_${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+// 반환: "shared" | "downloaded" | "cancel" | "failed"
+async function saveFile(blob, name, mime) {
+  const file = new File([blob], name, { type: mime });
+  if (isTouch && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return "shared"; }
+    catch (e) { return e && e.name === "AbortError" ? "cancel" : "failed"; }
+  }
+  if (isTouch) return "failed";
+  download(blob, name); return "downloaded";
+}
+
+// ---------- 백업 ----------
+$("export").onclick = async () => {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+  const name = `근무기록_백업_${new Date().toISOString().slice(0, 10)}.json`;
+  const r = await saveFile(blob, name, "application/json");
+  if (r === "failed") {
+    // 공유가 안 되는 환경: 내용을 복사해서 메모 등에 붙여넣어 보관
+    try { await navigator.clipboard.writeText(JSON.stringify(db)); alert("파일 저장이 어려워 백업 내용을 복사했어요.\n메모 앱 등에 붙여넣어 보관해 주세요."); }
+    catch { download(blob, name); }
+  }
 };
-$("import").onclick = () => $("file").click();
-$("file").onchange = e => {
+$("import").onclick = () => { $("file").value = ""; $("file").click(); };
+$("file").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  const rd = new FileReader();
-  rd.onload = () => {
-    try {
-      const d = JSON.parse(rd.result);
-      if (!d.records) throw 0;
-      if (!confirm("현재 기록을 불러온 백업으로 바꿀까요?")) return;
-      db = d; save(); render();
-    } catch { alert("올바른 백업 파일이 아니에요."); }
-  };
-  rd.readAsText(f);
+  try {
+    let text = await f.text();
+    text = text.replace(/^\uFEFF/, "").trim();
+    const d = JSON.parse(text);
+    if (!d || typeof d.records !== "object") throw new Error("형식");
+    if (!confirm(`백업 파일에서 근무 기록 ${Object.keys(d.records).length}건을 불러옵니다.\n현재 기록은 이 내용으로 바뀌어요. 계속할까요?`)) return;
+    db = { records: d.records, rate: Number(d.rate) || 20000, helper: d.helper || "", parent: d.parent || "" };
+    save(); render(); alert("불러오기 완료!");
+  } catch (err) { alert("올바른 백업 파일이 아니에요.\n(" + (err && err.message ? err.message : err) + ")"); }
+  finally { e.target.value = ""; }
 };
 
+// ---------- 계산서 이미지 ----------
+const F_CUTE = '"Jua", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+const F_BODY = '"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+let fontsP = null;
+function loadFonts() {
+  if (fontsP) return fontsP;
+  const txt = "요엘 돌봄 기록 사례비 계산서 날짜 근무시간 금액 합계 시급 원 일 월 시간 분 총 0123456789";
+  fontsP = Promise.all([
+    document.fonts.load('30px "Jua"', txt), document.fonts.load('400 16px "Pretendard"', txt), document.fonts.load('700 16px "Pretendard"', txt)
+  ]).catch(() => {});
+  return fontsP;
+}
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawInvoice(recs, y, m, total) {
+  const S = 2, W = 720, PAD = 24, IN = 28, rowH = 48;
+  const H = 40 + 28 + 110 + 52 + 56 + recs.length * rowH + 20 + 100 + 4;
+  const c = document.createElement("canvas"); c.width = W * S; c.height = H * S;
+  const ctx = c.getContext("2d"); ctx.scale(S, S);
+  ctx.fillStyle = "#fff6f9"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#ffd9e6"; for (let px = 11; px < W; px += 22) for (let py = 11; py < H; py += 22) { ctx.beginPath(); ctx.arc(px, py, 1.2, 0, 7); ctx.fill(); }
+  const cx = PAD, cw = W - PAD * 2, ch = H - PAD * 2;
+  rr(ctx, cx, PAD, cw, ch, 32); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#ffe1eb"; ctx.stroke();
+  let yy = PAD + 52;
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#f472a3"; ctx.font = `20px ${F_CUTE}`; ctx.fillText("🎒 요엘 돌봄 기록", W / 2, yy); yy += 46;
+  ctx.fillStyle = "#4a3b47"; ctx.font = `38px ${F_CUTE}`; ctx.fillText(`${y}년 ${m}월 사례비 계산서`, W / 2, yy); yy += 40;
+  ctx.textAlign = "left"; ctx.fillStyle = "#7a6874"; ctx.font = `600 18px ${F_BODY}`; ctx.fillText(`시급  ${won(db.rate)}`, cx + IN, yy); yy += 22;
+  // 표
+  const x0 = cx + IN, tw = cw - IN * 2;
+  const cols = [0.27, 0.27, 0.22, 0.24], xs = []; let acc = x0; cols.forEach(f => { xs.push(acc); acc += tw * f; });
+  rr(ctx, x0, yy, tw, 40, 14); ctx.fillStyle = "#ffe8f0"; ctx.fill();
+  ctx.fillStyle = "#7a6874"; ctx.font = `17px ${F_CUTE}`; ctx.textAlign = "center";
+  ["날짜", "시간", "근무시간", "금액"].forEach((h, i) => ctx.fillText(h, xs[i] + tw * cols[i] / 2, yy + 26));
+  yy += 40;
+  recs.forEach(r => {
+    const [, mm, dd] = r.date.split("-").map(Number), wd = DOW[new Date(y, mm - 1, dd).getDay()];
+    const mid = i => xs[i] + tw * cols[i] / 2, base = yy + 31;
+    ctx.fillStyle = "#4a3b47"; ctx.font = `600 17px ${F_BODY}`; ctx.textAlign = "center";
+    ctx.fillText(`${mm}/${dd} (${wd})`, mid(0), base);
+    ctx.fillText(`${r.start}~${r.end}`, mid(1), base);
+    ctx.fillText(fmtDur(dur(r)), mid(2), base);
+    ctx.font = `700 17px ${F_BODY}`; ctx.textAlign = "right"; ctx.fillText(won(payOf(dur(r))), x0 + tw - 10, base);
+    yy += rowH;
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "#f6e3ea"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x0 + tw, yy); ctx.stroke(); ctx.restore();
+  });
+  yy += 24;
+  rr(ctx, x0, yy, tw, 100, 22); ctx.fillStyle = "#ffe8f0"; ctx.fill();
+  ctx.textAlign = "center"; ctx.fillStyle = "#7a6874"; ctx.font = `600 18px ${F_BODY}`;
+  ctx.fillText(`총 ${recs.length}일 · ${fmtDur(total)} 돌봄`, W / 2, yy + 36);
+  ctx.fillStyle = "#f472a3"; ctx.font = `42px ${F_CUTE}`; ctx.fillText(`합계 ${won(payOf(total))}`, W / 2, yy + 82);
+  return c;
+}
+async function saveInvoiceImage(recs, y, m, total) {
+  await loadFonts();
+  const canvas = drawInvoice(recs, y, m, total);
+  const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+  if (!blob) return alert("이미지를 만들지 못했어요.");
+  const name = `요엘_사례비계산서_${y}-${String(m).padStart(2, "0")}.png`;
+  const r = await saveFile(blob, name, "image/png");
+  if (r === "failed") {                       // 공유가 안 되면 이미지를 띄워서 길게 눌러 저장
+    $("imgOut").src = canvas.toDataURL("image/png");
+    $("imgBg").classList.add("show");
+  }
+}
+$("imgClose").onclick = () => $("imgBg").classList.remove("show");
+$("imgBg").onclick = e => { if (e.target.id == "imgBg") $("imgBg").classList.remove("show"); };
 render();
 </script>
 </body>
